@@ -289,6 +289,64 @@ svg{display:block;}
 .podiumWrap .mainBtn{width:min(380px,90vw);}
 .podiumWrap .btnLeave{color:#c9b3e8;}
 
+/* ---------- ranks, points, patterns, poses ---------- */
+.rankBadge{
+  background:#fff;border-radius:14px;padding:6px 16px;margin:-8px 0 14px;
+  font-size:13.5px;color:#7a5a94;box-shadow:0 3px 10px #0000001a;transform:rotate(-1deg);
+}
+.rankBadge b{color:var(--purple);}
+.lpRank{font-size:10px;font-weight:800;color:#a98cc9;margin-top:1px;}
+.rankChip{
+  font-size:12px;font-weight:800;color:#ffd8ec;background:#ffffff22;
+  border-radius:10px;padding:2px 9px;margin-left:6px;vertical-align:middle;
+}
+.podiumEarn{
+  font-size:17px;font-weight:900;color:#7bffb2;margin-bottom:6px;text-align:center;
+}
+.podiumEarn span{color:#c9b3e8;font-weight:700;font-size:13px;}
+.rankUp{
+  margin-top:4px;color:var(--gold);font-size:19px;animation:pop .5s;
+  text-shadow:0 2px 0 #0006;
+}
+.swatch.custom{
+  display:flex;align-items:center;justify-content:center;font-size:17px;
+  background:conic-gradient(#ff4d6d,#ffd166,#7bd88f,#4aa8ff,#c77dff,#ff4d6d);
+  position:relative;overflow:hidden;cursor:pointer;
+}
+.swatch.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;}
+.patwrap{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 8px;}
+.patBtn{
+  border:2px solid #e6d4ff;background:#fff;border-radius:12px;font-family:inherit;
+  font-size:12px;font-weight:800;color:#7a5a94;padding:6px 12px;cursor:pointer;
+}
+.patBtn.on{border-color:var(--pink);background:#fff0f6;color:var(--pink);}
+.poseRow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;}
+.poseBtn{
+  border:none;border-radius:14px;font-family:inherit;font-size:14px;font-weight:800;
+  color:#fff;background:linear-gradient(#9b59ff,var(--purple));padding:10px 14px;cursor:pointer;
+  box-shadow:0 4px 0 #00000033;
+}
+.poseBtn:active{transform:translateY(2px);}
+.walker .wob{height:100%;}
+.walker .wob svg{height:100%;width:auto;filter:drop-shadow(0 10px 16px #0007);}
+.pz-twirl{animation:pzTwirl 1s ease-in-out;}
+@keyframes pzTwirl{0%{transform:rotate(0);}30%{transform:rotate(-14deg);}70%{transform:rotate(374deg);}100%{transform:rotate(360deg);}}
+.pz-hop{animation:pzHop 1s ease-in-out;}
+@keyframes pzHop{0%,100%{transform:translateY(0);}25%{transform:translateY(-46px);}50%{transform:translateY(0);}70%{transform:translateY(-22px);}85%{transform:translateY(0);}}
+.pz-kiss{animation:pzKiss 1.1s ease-in-out;}
+@keyframes pzKiss{0%,100%{transform:rotate(0);}30%{transform:rotate(-9deg) scale(1.03);}60%{transform:rotate(-9deg) scale(1.03);}}
+.pz-strike{animation:pzStrike 1.1s ease-in-out;}
+@keyframes pzStrike{0%,100%{transform:rotate(0) scale(1);}25%{transform:rotate(6deg) scale(1.08);}70%{transform:rotate(6deg) scale(1.08);}}
+.poseFx{
+  position:absolute;font-size:30px;pointer-events:none;z-index:6;
+  animation:poseFloat 1.4s ease-out forwards;
+}
+@keyframes poseFloat{
+  0%{opacity:0;transform:translateY(0) scale(.6);}
+  15%{opacity:1;}
+  100%{opacity:0;transform:translateY(-110px) scale(1.3);}
+}
+
 /* ---------- responsive: stack dress screen on narrow ---------- */
 @media (max-width: 700px){
   .dressMain{flex-direction:column;}

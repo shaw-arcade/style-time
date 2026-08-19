@@ -4,10 +4,38 @@
    Round: theme reveal -> dress (2:30) -> runway walks + star
    votes -> podium. Host is the authority in multiplayer. */
 
-const DRESS_MS = 150000;
-const WALK_MS = 12000;
+const DRESS_MS = 300000;              // 5 minutes, like the real thing
+const WALK_MS = 15000;                // 15s per runway walk
+const INTERMISSION_S = 30;            // podium countdown before the next round
 const MAX_PLAYERS = 8;
 const NPC_NAMES = ['Coco','Remy','Blair','Juno','Pixel'];
+
+/* ---------- style points + model ranks (per device) ---------- */
+const AWARDS = [100, 70, 50];         // 1st / 2nd / 3rd; everyone else gets 20
+const AWARD_PLAY = 20;
+const RANKS = [
+  { min:0,    title:'New Stylist',    icon:'🌱' },
+  { min:150,  title:'Rising Star',    icon:'🌟' },
+  { min:400,  title:'Trendsetter',    icon:'🔥' },
+  { min:800,  title:'Runway Royalty', icon:'👑' },
+  { min:1500, title:'Fashion Legend', icon:'💎' },
+];
+function getPoints(){ return parseInt(localStorage.getItem('styletime.points')) || 0; }
+function addPoints(n){ localStorage.setItem('styletime.points', String(getPoints() + n)); }
+function rankFor(pts){
+  let r = RANKS[0];
+  RANKS.forEach(x => { if(pts >= x.min) r = x; });
+  return r;
+}
+function myRankTitle(){ const r = rankFor(getPoints()); return r.icon + ' ' + r.title; }
+
+/* ---------- runway poses ---------- */
+const POSES = {
+  twirl: { label:'💫 Twirl',  emoji:'💫' },
+  hop:   { label:'🌟 Hop',    emoji:'⭐' },
+  kiss:  { label:'💖 Kiss',   emoji:'💖' },
+  strike:{ label:'📸 Pose',   emoji:'✨' },
+};
 const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 
 const ME = {
@@ -81,6 +109,10 @@ function stopTimers(){
 /* ---------------- home ---------------- */
 function initHome(){
   $('nameInput').value = ME.name;
+  const rk = rankFor(getPoints());
+  $('rankBadge').innerHTML = getPoints() > 0
+    ? `${rk.icon} <b>${esc(rk.title)}</b> · ${getPoints()} style points`
+    : `${rk.icon} <b>${esc(rk.title)}</b> · win rounds to rank up!`;
   const params = new URLSearchParams(location.search);
   const r = (params.get('room')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,5);
   if(r){ $('joinCode').value = r; }
@@ -107,8 +139,11 @@ function startSolo(){
   loadMyOutfit();
   const npcs = [...NPC_NAMES].sort(() => Math.random()-0.5).slice(0,3);
   G.roster = [
-    { id: ME.id, name: ME.name, npc: false, outfit: G.myOutfit, ready: false },
-    ...npcs.map((n,i) => ({ id:'npc'+i, name:n, npc:true, outfit:null, ready:true })),
+    { id: ME.id, name: ME.name, npc: false, outfit: G.myOutfit, ready: false, rank: myRankTitle() },
+    ...npcs.map((n,i) => {
+      const r = RANKS[Math.floor(Math.random()*RANKS.length)];
+      return { id:'npc'+i, name:n, npc:true, outfit:null, ready:true, rank: r.icon + ' ' + r.title };
+    }),
   ];
   startRound(pickTheme());
 }
@@ -123,7 +158,7 @@ async function hostGame(){
   catch(e){ toast('Could not reach the party line. Try again or play Practice!', 4200); $('btnHost').disabled=false; $('btnJoin').disabled=false; return; }
   G.mode = 'host'; G.room = NET.code(); G.spectator = false;
   loadMyOutfit();
-  G.roster = [{ id: ME.id, name: ME.name, npc:false, outfit: G.myOutfit, ready:false, lastSeen: Date.now() }];
+  G.roster = [{ id: ME.id, name: ME.name, npc:false, outfit: G.myOutfit, ready:false, lastSeen: Date.now(), rank: myRankTitle() }];
   await NET.join(G.room, onNetMsg);
   $('btnHost').disabled = false; $('btnJoin').disabled = false;
   G.phase = 'lobby';
@@ -143,7 +178,7 @@ async function joinGame(){
   loadMyOutfit();
   await NET.join(code, onNetMsg);
   G.awaitingWelcome = true;
-  NET.send({ t:'hello', from: ME.id, name: ME.name });
+  NET.send({ t:'hello', from: ME.id, name: ME.name, rank: myRankTitle() });
   let answered = false;
   G.onWelcome = () => { answered = true; };
   setTimeout(() => {
@@ -170,8 +205,12 @@ function hostPing(){
     roster: G.roster.map(p => ({ id:p.id, name:p.name })) });
 }
 function broadcastRoster(){
-  NET.send({ t:'roster', from: ME.id, players: G.roster.map(p => ({ id:p.id, name:p.name })) });
+  NET.send({ t:'roster', from: ME.id, players: G.roster.map(p => ({ id:p.id, name:p.name, rank:p.rank })) });
   if(G.phase === 'lobby') renderLobby();
+}
+function cleanRank(s){
+  const hit = RANKS.find(r => (r.icon + ' ' + r.title) === s);
+  return hit ? (hit.icon + ' ' + hit.title) : (RANKS[0].icon + ' ' + RANKS[0].title);
 }
 
 function onNetMsg(m){
@@ -186,14 +225,14 @@ function onNetMsg(m){
         let name = cleanName(m.name) || 'Stylist';
         while(G.roster.some(x => x.name === name)) name = name.slice(0,12) + '​' + Math.floor(Math.random()*90+10);
         p = { id: m.from, name, npc:false, outfit:null, ready:false, lastSeen: Date.now(),
-              spectator: G.phase !== 'lobby' };
+              spectator: G.phase !== 'lobby', rank: cleanRank(m.rank) };
         G.roster.push(p);
         sfx('ding'); if(G.phase === 'lobby') toast(name + ' joined! 🎉');
       }
-      p.lastSeen = Date.now();
+      p.lastSeen = Date.now(); p.rank = cleanRank(m.rank);
       NET.send({ t:'welcome', from: ME.id, to: m.from, name: p.name,
         phase: G.phase, theme: G.theme, remainMs: Math.max(0, G.endsAt - Date.now()),
-        roster: G.roster.map(x => ({ id:x.id, name:x.name })) });
+        roster: G.roster.map(x => ({ id:x.id, name:x.name, rank:x.rank })) });
       broadcastRoster();
       return;
     }
@@ -201,6 +240,7 @@ function onNetMsg(m){
     if(!p) return;
     p.lastSeen = Date.now();
     if(m.t === 'hb') return;
+    if(m.t === 'pose'){ applyRemotePose(m); return; }
     if(m.t === 'bye'){
       G.roster = G.roster.filter(x => x.id !== m.from);
       broadcastRoster(); return;
@@ -220,13 +260,13 @@ function onNetMsg(m){
   if(m.t === 'full'){ if(m.to === ME.id){ NET.leave(); G.mode = null; toast('That room is full (8 max)!', 3600); } return; }
   if(m.t === 'welcome'){
     if(m.to !== ME.id) return;
-    G.hostSeen = Date.now();
+    G.hostId = m.from; G.hostSeen = Date.now();
     if(!G.awaitingWelcome) return;   // re-hello refresh, not a fresh join
     G.awaitingWelcome = false;
     if(G.onWelcome) G.onWelcome();
     ME.roomName = m.name;
     G.phase = 'lobby';
-    G.roster = (m.roster||[]).map(x => ({ id:x.id, name:cleanName(x.name), npc:false }));
+    G.roster = (m.roster||[]).map(x => ({ id:x.id, name:cleanName(x.name), npc:false, rank:cleanRank(x.rank) }));
     G.hostSeen = Date.now();
     G.timers.hb = setInterval(() => NET.send({ t:'hb', from: ME.id }), 4000);
     G.timers.hostWatch = setInterval(guestWatchHost, 4000);
@@ -235,9 +275,11 @@ function onNetMsg(m){
     return;
   }
   if(G.mode !== 'guest') return;
-  G.hostSeen = Date.now();
+  if(m.t === 'pose'){ applyRemotePose(m); return; }
+  if(m.from === G.hostId) G.hostSeen = Date.now();
+  else return;                                   // other guests' traffic: poses only
   if(m.t === 'roster'){
-    G.roster = (m.players||[]).map(x => ({ id:x.id, name:cleanName(x.name), npc:false }));
+    G.roster = (m.players||[]).map(x => ({ id:x.id, name:cleanName(x.name), npc:false, rank:cleanRank(x.rank) }));
     if(G.phase === 'lobby') renderLobby();
     return;
   }
@@ -285,7 +327,8 @@ function startRound(theme){          // host + solo entry point
 }
 
 function beginDress(){
-  G.phase = 'dress'; G.ready = false;
+  G.phase = 'dress'; G.ready = false; G.awarded = false;
+  clearInterval(G.timers.inter); G.timers.inter = null;
   G.votes = {}; G.myVotes = {}; G.results = null;
   $('themeBanner').innerHTML = `${G.theme.emoji} <b>${esc(G.theme.name)}</b>`;
   $('btnDone').disabled = false; $('btnDone').textContent = 'I\u2019M DONE ✨';
@@ -310,8 +353,9 @@ function dressTick(){
   const left = Math.max(0, G.endsAt - Date.now());
   const pct = 100 * left / DRESS_MS;
   $('timeFill').style.width = pct + '%';
-  $('timeText').textContent = Math.ceil(left/1000) + 's';
-  $('timeFill').classList.toggle('low', left < 20000);
+  const s = Math.ceil(left/1000);
+  $('timeText').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+  $('timeFill').classList.toggle('low', left < 30000);
   if(left <= 0){
     clearInterval(G.timers.tick);
     if(G.mode === 'guest'){ submitOutfit(); lockDress(); }
@@ -345,7 +389,7 @@ function hostEndDress(){               // host + solo
   const waitMs = (G.mode === 'host') ? 3000 : 600;   // let guest outfits arrive
   setTimeout(() => {
     const walkers = activePlayers().filter(p => p.outfit);
-    G.order = walkers.map(p => ({ id:p.id, name:p.name, outfit:p.outfit }))
+    G.order = walkers.map(p => ({ id:p.id, name:p.name, rank:p.rank, outfit:p.outfit }))
                      .sort(() => Math.random()-0.5);
     if(G.mode === 'host'){
       G.seq++;
@@ -375,10 +419,11 @@ function nextWalk(perMs){
   if(G.walkIdx >= G.order.length){ endRunway(); return; }
   const w = G.order[G.walkIdx];
   const isMe = w.id === ME.id;
-  $('walkerName').innerHTML = isMe ? '⭐ <b>' + esc(w.name) + '</b> (that\u2019s you!)' : '<b>' + esc(w.name) + '</b>';
+  const rankChip = w.rank ? ' <span class="rankChip">' + esc(w.rank) + '</span>' : '';
+  $('walkerName').innerHTML = (isMe ? '⭐ <b>' + esc(w.name) + '</b> (that\u2019s you!)' : '<b>' + esc(w.name) + '</b>') + rankChip;
   $('walkCount').textContent = (G.walkIdx+1) + ' of ' + G.order.length;
   const stage = $('walkStage');
-  stage.innerHTML = `<div class="walker" id="walker">${renderAvatar(w.outfit, 'walkAvatar')}</div>
+  stage.innerHTML = `<div class="walker" id="walker"><div class="wob">${renderAvatar(w.outfit, 'walkAvatar')}</div></div>
     <div class="flashes"><span class="fl f1">✦</span><span class="fl f2">✦</span><span class="fl f3">✦</span><span class="fl f4">✦</span></div>`;
   requestAnimationFrame(() => { const el = $('walker'); if(el) el.classList.add('go'); });
   const fls = setInterval(() => sfx('flash'), 1400);
@@ -390,7 +435,20 @@ function buildVoteRow(w, isMe){
   const row = $('voteRow');
   row.classList.add('show');
   if(isMe){
-    row.innerHTML = `<div class="voteHint">Strike a pose! Everyone is rating YOUR look 😎</div>`;
+    row.innerHTML = `<div class="voteHint">Everyone is rating YOUR look. Work it! 😎</div>
+      <div class="poseRow">` + Object.keys(POSES).map(k =>
+        `<button class="poseBtn" data-p="${k}">${POSES[k].label}</button>`).join('') + `</div>`;
+    row.querySelectorAll('.poseBtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if(row.dataset.poseLock) return;
+        row.dataset.poseLock = '1';
+        setTimeout(() => delete row.dataset.poseLock, 1300);
+        const pose = btn.dataset.p;
+        sfx('star');
+        applyPose(pose);
+        if(G.mode === 'host' || G.mode === 'guest') NET.send({ t:'pose', from: ME.id, pose });
+      });
+    });
     return;
   }
   const cur = G.myVotes[w.id] || 0;
@@ -406,6 +464,34 @@ function buildVoteRow(w, isMe){
     });
   });
 }
+/* pose animations on the current walker */
+function applyPose(pose){
+  if(!POSES[pose]) return;
+  const wob = document.querySelector('#walker .wob');
+  if(!wob) return;
+  Object.keys(POSES).forEach(k => wob.classList.remove('pz-' + k));
+  void wob.offsetWidth;
+  wob.classList.add('pz-' + pose);
+  setTimeout(() => wob.classList.remove('pz-' + pose), 1200);
+  const stage = $('walkStage');
+  for(let i=0;i<6;i++){
+    const e = document.createElement('div');
+    e.className = 'poseFx';
+    e.textContent = POSES[pose].emoji;
+    e.style.left = (38 + Math.random()*24) + '%';
+    e.style.top = (46 + Math.random()*20) + '%';
+    e.style.animationDelay = (Math.random()*0.35) + 's';
+    stage.appendChild(e);
+    setTimeout(() => e.remove(), 1600);
+  }
+}
+function applyRemotePose(m){
+  if(G.phase !== 'runway') return;
+  const w = G.order[G.walkIdx];
+  if(!w || w.id !== m.from || m.from === ME.id) return;
+  applyPose(String(m.pose));
+}
+
 function recordVote(voter, contestant, stars){
   stars = Math.max(1, Math.min(5, Math.round(+stars||0)));
   if(!stars || voter === contestant) return;
@@ -467,9 +553,42 @@ function showPodium(){
   $('podiumTitle').textContent = winner
     ? (winner.id === ME.id ? 'YOU WON THE ROUND! 🎉' : winner.name + ' wins the round!')
     : 'The round is over!';
+
+  // style points: award once per round, on every client for itself
+  const earnEl = $('podiumEarn');
+  if(!G.awarded && G.order.some(w => w.id === ME.id)){
+    G.awarded = true;
+    const idx = rows.findIndex(r => r.id === ME.id);
+    const pts = (idx >= 0 && idx < AWARDS.length) ? AWARDS[idx] : AWARD_PLAY;
+    const beforeRank = rankFor(getPoints()).title;
+    addPoints(pts);
+    const after = rankFor(getPoints());
+    earnEl.innerHTML = `+${pts} Style Points! <span>(${getPoints()} total)</span>`;
+    if(after.title !== beforeRank){
+      earnEl.innerHTML += `<div class="rankUp">RANK UP! You are now ${after.icon} ${esc(after.title)}!</div>`;
+      sfx('fanfare');
+    }
+  } else if(earnEl){
+    earnEl.innerHTML = '';
+  }
+
   const canDrive = G.mode !== 'guest';
   $('btnNextRound').style.display = canDrive ? '' : 'none';
   $('guestWait').style.display = canDrive ? 'none' : '';
+  // intermission: the next round starts itself, DTI-style
+  clearInterval(G.timers.inter);
+  if(canDrive){
+    let left = INTERMISSION_S;
+    $('btnNextRound').textContent = `🎀 NEXT ROUND (${left})`;
+    G.timers.inter = setInterval(() => {
+      left--;
+      if(G.phase !== 'podium'){ clearInterval(G.timers.inter); return; }
+      if(left <= 0){ clearInterval(G.timers.inter); nextRound(); return; }
+      $('btnNextRound').textContent = `🎀 NEXT ROUND (${left})`;
+    }, 1000);
+  } else {
+    $('guestWait').textContent = 'Next round starts soon... 🍿';
+  }
 }
 function nextRound(){
   if(G.mode === 'guest') return;
@@ -508,7 +627,8 @@ function renderLobby(){
   $('lobbyLink').value = link;
   $('lobbyPlayers').innerHTML = G.roster.map(p =>
     `<div class="lp"><div class="lpAvatar">${renderAvatar(p.id===ME.id ? G.myOutfit : (p.outfit||null), 'miniAvatar')}</div>
-     <div class="lpName">${esc(p.name)}${p.id===ME.id?' (you)':''}</div></div>`).join('');
+     <div class="lpName">${esc(p.name)}${p.id===ME.id?' (you)':''}</div>
+     ${p.rank ? '<div class="lpRank">' + esc(p.rank) + '</div>' : ''}</div>`).join('');
   const isHost = G.mode === 'host';
   $('btnStartRound').style.display = isHost ? '' : 'none';
   $('lobbyWait').style.display = isHost ? 'none' : '';
@@ -560,18 +680,23 @@ function showTab(key){
   };
   const SLOT_CROPS = {
     glasses:'50 25 100 70', earrings:'50 35 100 70', necklace:'50 75 100 75',
-    bag:'40 85 130 165', extra:'10 75 180 140',
+    bag:'40 85 130 165', extra:'10 75 180 140', outer:'35 85 130 160',
     lips:'55 30 90 75', blush:'55 30 90 75', eyes:'55 30 90 75', freckles:'55 30 90 75',
   };
   grid.innerHTML =
     `<button class="itemBtn none ${wornId===null && key!=='accessories' && key!=='makeup' ? 'on':''}" id="noneBtn">✕<small>None</small></button>` +
     items.map(it => {
       const worn = isWorn(key, it);
-      const col = worn ? wornColor(key, it) : it.defaultColor;
+      const wearObj = worn ? currentWearOf(key, it) : null;
+      const col = wearObj ? wearObj.color : it.defaultColor;
+      const pat = wearObj ? wearObj.pattern : null;
       const vb = SLOT_CROPS[it.slot] || CROPS[key] || '10 0 180 420';
-      const back = it.svgBack ? it.svgBack.replaceAll('${c}', col) : '';
+      const tdefs = newDefs();
+      const back = renderItemBack(it, col, pat, tdefs);
+      const front = renderItem(it, col, pat, tdefs);
+      const defsStr = tdefs.size ? `<defs>${[...tdefs.values()].join('')}</defs>` : '';
       return `<button class="itemBtn ${worn?'on':''}" data-id="${it.id}">
-        <svg viewBox="${vb}">${back}<g opacity="0.22">${bodySvg('#9a8fb8')}${key==='makeup'?faceSvg():''}</g>${renderItem(it, col)}</svg>
+        <svg viewBox="${vb}">${defsStr}${back}<g opacity="0.22">${bodySvg('#9a8fb8')}${key==='makeup'?faceSvg():''}</g>${front}</svg>
         <small>${esc(it.name)}</small></button>`;
     }).join('');
   $('noneBtn').addEventListener('click', () => { clearCat(key); sfx('click'); showTab(key); renderPreview(); });
@@ -595,6 +720,18 @@ function isWorn(cat, it){
   if(cat==='accessories') return o.acc[it.slot] && o.acc[it.slot].id === it.id;
   if(cat==='makeup') return o.makeup[it.slot] && o.makeup[it.slot].id === it.id;
   return wornIdFor(cat) === it.id;
+}
+function currentWearOf(cat, it){
+  const o = G.myOutfit;
+  if(cat==='accessories') return o.acc[it.slot];
+  if(cat==='makeup') return o.makeup[it.slot];
+  if(cat==='hair') return o.hair;
+  if(cat==='tops') return o.top;
+  if(cat==='bottoms') return o.bottom;
+  if(cat==='dresses') return o.dress;
+  if(cat==='shoes') return o.shoes;
+  if(cat==='hats') return o.hat;
+  return null;
 }
 function wornColor(cat, it){
   const o = G.myOutfit;
@@ -641,13 +778,32 @@ function clearCat(cat){
 }
 function renderSwatches(cat){
   const target = currentWear(cat);
-  $('swatches').innerHTML = target
-    ? `<div class="gridNote small">Color it 🎨</div><div class="swrap">` + COLORS.map(c =>
-        `<button class="swatch ${target.color===c?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('') + `</div>`
-    : '';
-  document.querySelectorAll('#swatches .swatch').forEach(b => b.addEventListener('click', () => {
+  if(!target){ $('swatches').innerHTML = ''; return; }
+  const patBtn = (pid, label) => {
+    const on = (target.pattern||null) === pid;
+    return `<button class="patBtn ${on?'on':''}" data-p="${pid||''}">${label}</button>`;
+  };
+  $('swatches').innerHTML =
+    `<div class="swrap">` + COLORS.map(c =>
+      `<button class="swatch ${target.color===c?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('') +
+      `<label class="swatch custom" title="Custom color">🎨<input type="color" id="customColor" value="${/^#[0-9a-fA-F]{6}$/.test(target.color)?target.color:'#ff4d8d'}"></label>` +
+    `</div>` +
+    `<div class="patwrap">` +
+      patBtn(null, 'Solid') + patBtn('dots','• Dots') + patBtn('stripes','⁄ Stripes') +
+      patBtn('stars','★ Stars') + patBtn('hearts','♥ Hearts') + patBtn('zigzag','∿ Zigzag') +
+    `</div>`;
+  document.querySelectorAll('#swatches .swatch[data-c]').forEach(b => b.addEventListener('click', () => {
     const t = currentWear(cat);
     if(t){ t.color = b.dataset.c; sfx('click'); renderPreview(); renderSwatches(cat); showTab(cat); }
+  }));
+  const cc = $('customColor');
+  if(cc) cc.addEventListener('input', () => {
+    const t = currentWear(cat);
+    if(t){ t.color = cc.value; renderPreview(); }
+  });
+  document.querySelectorAll('#swatches .patBtn').forEach(b => b.addEventListener('click', () => {
+    const t = currentWear(cat);
+    if(t){ t.pattern = b.dataset.p || null; sfx('wear'); renderPreview(); renderSwatches(cat); }
   }));
 }
 function currentWear(cat){

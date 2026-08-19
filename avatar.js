@@ -39,7 +39,27 @@ const THEMES = [
   { name:'Garden Tea Party',     emoji:'🌸', tags:['nature','fancy','cute'] },
   { name:'City Night Out',       emoji:'🌆', tags:['glam','party','casual'] },
   { name:'Picnic in the Park',   emoji:'🧺', tags:['nature','summer','casual','cute'] },
+  { name:'Y2K Throwback',        emoji:'📼', tags:['retro','party','rainbow'] },
+  { name:'Gothic Romance',       emoji:'🥀', tags:['spooky','fancy','rock'] },
+  { name:'Grand Gala Night',     emoji:'💎', tags:['fancy','glam','royal'] },
+  { name:'Bows & Ribbons',       emoji:'🎀', tags:['cute','fancy','retro'] },
+  { name:'Mermaidcore',          emoji:'🧜', tags:['sea','glam','nature'] },
+  { name:'Cozy Cottage',         emoji:'🍄', tags:['nature','cozy','cute'] },
 ];
+
+/* ---------- pattern textures (applied to any item's main color) ---------- */
+const PATTERNS = {
+  dots: (c, uid) => `<pattern id="${uid}" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${c}"/><circle cx="4" cy="4" r="2.1" fill="#fff" opacity="0.75"/><circle cx="11" cy="11" r="2.1" fill="#fff" opacity="0.75"/></pattern>`,
+  stripes: (c, uid) => `<pattern id="${uid}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="${c}"/><rect width="5" height="12" fill="#fff" opacity="0.38"/></pattern>`,
+  stars: (c, uid) => `<pattern id="${uid}" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="${c}"/><path d="M9 3 L10.4 6.6 L14 7 L11.3 9.4 L12.2 13 L9 11 L5.8 13 L6.7 9.4 L4 7 L7.6 6.6 Z" fill="#fff" opacity="0.7"/></pattern>`,
+  hearts: (c, uid) => `<pattern id="${uid}" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="${c}"/><path d="M8 12 Q3.5 8.5 5.5 5.8 Q7.4 4.2 8 6.4 Q8.6 4.2 10.5 5.8 Q12.5 8.5 8 12 Z" fill="#fff" opacity="0.7"/></pattern>`,
+  zigzag: (c, uid) => `<pattern id="${uid}" width="16" height="12" patternUnits="userSpaceOnUse"><rect width="16" height="12" fill="${c}"/><path d="M0 8 L4 4 L8 8 L12 4 L16 8" stroke="#fff" stroke-width="2.2" fill="none" opacity="0.6"/></pattern>`,
+};
+/* SVG ids are document-global: every rendered avatar needs its own uids,
+   or a hidden screen's <pattern> can hijack (and blank) the visible one. */
+let PT_SEQ = 0;
+function newDefs(){ const m = new Map(); m.seq = ++PT_SEQ; return m; }
+function patternUid(pat, color, seq){ return 'pt' + (seq||0) + '-' + pat + '-' + String(color).replace('#',''); }
 
 /* ---------- starter items (always present, even offline) ---------- */
 WARDROBE.tops.push({
@@ -66,8 +86,18 @@ WARDROBE.makeup.push(
     svg:'<g fill="${c}" opacity="0.55"><circle cx="84" cy="68" r="1.3"/><circle cx="89" cy="71" r="1.1"/><circle cx="80" cy="72" r="1.1"/><circle cx="116" cy="68" r="1.3"/><circle cx="111" cy="71" r="1.1"/><circle cx="120" cy="72" r="1.1"/></g>' },
 );
 
-const ACC_SLOTS = ['glasses','earrings','necklace','bag','extra'];
+const ACC_SLOTS = ['outer','glasses','earrings','necklace','bag','extra'];
 const MK_SLOTS = ['lips','blush','eyes','freckles'];
+
+/* outerwear: open jackets layered OVER any top or dress */
+WARDROBE.accessories.push(
+  { id:'denim-jacket', name:'Denim Jacket', slot:'outer', tags:['casual','retro','school'], defaultColor:'#4aa8ff',
+    svg:'<path d="M72 106 L59 114 L58 204 Q58 212 65 212 Q72 212 71 204 L71 128 Z" fill="${c}"/><path d="M128 106 L141 114 L142 204 Q142 212 135 212 Q128 212 129 204 L129 128 Z" fill="${c}"/><path d="M73 108 Q85 114 91 121 L91 197 Q81 195 72 190 Z" fill="${c}"/><path d="M127 108 Q115 114 109 121 L109 197 Q119 195 128 190 Z" fill="${c}"/><path d="M73 108 L88 116 L82 124 Z" fill="#fff" opacity="0.85"/><path d="M127 108 L112 116 L118 124 Z" fill="#fff" opacity="0.85"/><path d="M76 150 L89 153 M111 153 L124 150" stroke="#00000033" stroke-width="2.5" stroke-linecap="round"/><circle cx="88" cy="132" r="1.8" fill="#e8b84b"/><circle cx="112" cy="132" r="1.8" fill="#e8b84b"/>' },
+  { id:'cozy-cardigan', name:'Cozy Cardigan', slot:'outer', tags:['cozy','winter','casual'], defaultColor:'#e0a26b',
+    svg:'<path d="M72 106 L59 115 L58 205 Q58 213 65 213 Q72 213 71 205 L71 128 Z" fill="${c}"/><path d="M128 106 L141 115 L142 205 Q142 213 135 213 Q128 213 129 205 L129 128 Z" fill="${c}"/><path d="M73 108 Q85 115 90 122 L90 226 Q80 232 71 226 Z" fill="${c}"/><path d="M127 108 Q115 115 110 122 L110 226 Q120 232 129 226 Z" fill="${c}"/><path d="M74 130 L88 134 M74 152 L88 156 M74 174 L88 178" stroke="#00000022" stroke-width="3" stroke-linecap="round"/><circle cx="88" cy="144" r="2" fill="#fff" opacity="0.8"/><circle cx="88" cy="166" r="2" fill="#fff" opacity="0.8"/>' },
+  { id:'sparkle-blazer', name:'Sparkle Blazer', slot:'outer', tags:['glam','fancy','party'], defaultColor:'#9b5de5',
+    svg:'<path d="M70 104 L57 113 L57 200 Q57 208 64 208 Q71 208 70 200 L70 126 Z" fill="${c}"/><path d="M130 104 L143 113 L143 200 Q143 208 136 208 Q129 208 130 200 L130 126 Z" fill="${c}"/><path d="M71 104 Q85 112 92 122 L92 186 Q81 184 71 179 Z" fill="${c}"/><path d="M129 104 Q115 112 108 122 L108 186 Q119 184 129 179 Z" fill="${c}"/><path d="M71 104 L90 114 L84 126 L71 116 Z" fill="#000" opacity="0.18"/><path d="M129 104 L110 114 L116 126 L129 116 Z" fill="#000" opacity="0.18"/><g fill="#fff" opacity="0.85"><circle cx="80" cy="140" r="1.4"/><circle cx="86" cy="160" r="1.4"/><circle cx="78" cy="172" r="1.2"/><circle cx="120" cy="140" r="1.4"/><circle cx="114" cy="160" r="1.4"/><circle cx="122" cy="172" r="1.2"/></g>' },
+);
 
 /* ---------- outfit model ---------- */
 function newOutfit(){
@@ -115,18 +145,31 @@ function randomOutfit(themeTags){
       if(pool.length){ const m = pick(pool); o.makeup[slot] = { id:m.id, color:col() }; }
     }
   });
+  if(Math.random() < 0.25){                       // NPCs love a pattern
+    const target = o.dress || o.top;
+    if(target) target.pattern = pick(Object.keys(PATTERNS));
+  }
   return o;
 }
 function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
 
 function findItem(cat, id){ return WARDROBE[cat].find(i => i.id === id) || null; }
-function renderItem(item, color){
-  if(!item) return '';
-  return item.svg ? item.svg.replaceAll('${c}', color || item.defaultColor) : '';
+/* defs: optional Map collecting <pattern> definitions for the enclosing <svg> */
+function paintFor(color, pattern, defs){
+  if(pattern && PATTERNS[pattern] && defs){
+    const uid = patternUid(pattern, color, defs.seq);
+    if(!defs.has(uid)) defs.set(uid, PATTERNS[pattern](color, uid));
+    return 'url(#' + uid + ')';
+  }
+  return color;
 }
-function renderItemBack(item, color){
+function renderItem(item, color, pattern, defs){
+  if(!item || !item.svg) return '';
+  return item.svg.replaceAll('${c}', paintFor(color || item.defaultColor, pattern, defs));
+}
+function renderItemBack(item, color, pattern, defs){
   if(!item || !item.svgBack) return '';
-  return item.svgBack.replaceAll('${c}', color || item.defaultColor);
+  return item.svgBack.replaceAll('${c}', paintFor(color || item.defaultColor, pattern, defs));
 }
 
 /* how well an outfit matches a theme (0..n), used by NPC judges */
@@ -178,24 +221,27 @@ function faceSvg(){
 function renderAvatar(outfit, cls){
   const o = outfit || newOutfit();
   const layers = [];
+  const defs = newDefs();
+  const put = (cat, w) => { if(w) layers.push(renderItem(findItem(cat, w.id), w.color, w.pattern, defs)); };
   const hairItem = o.hair && findItem('hair', o.hair.id);
-  const wing = o.acc.extra && findItem('accessories', o.acc.extra.id);
-  if(wing) layers.push(renderItem(wing, o.acc.extra.color));           // wings behind everything
-  if(hairItem) layers.push(renderItemBack(hairItem, o.hair.color));    // hair mass behind body
+  if(o.acc.extra) put('accessories', o.acc.extra);                     // wings behind everything
+  if(hairItem) layers.push(renderItemBack(hairItem, o.hair.color, o.hair.pattern, defs)); // hair mass behind body
   layers.push(bodySvg(o.skin));
   layers.push(faceSvg());
-  MK_SLOTS.forEach(s => { if(o.makeup[s]) layers.push(renderItem(findItem('makeup', o.makeup[s].id), o.makeup[s].color)); });
-  if(o.shoes) layers.push(renderItem(findItem('shoes', o.shoes.id), o.shoes.color));
-  if(o.bottom) layers.push(renderItem(findItem('bottoms', o.bottom.id), o.bottom.color));
-  if(o.top) layers.push(renderItem(findItem('tops', o.top.id), o.top.color));
-  if(o.dress) layers.push(renderItem(findItem('dresses', o.dress.id), o.dress.color));
-  if(o.acc.necklace) layers.push(renderItem(findItem('accessories', o.acc.necklace.id), o.acc.necklace.color));
-  if(o.acc.bag) layers.push(renderItem(findItem('accessories', o.acc.bag.id), o.acc.bag.color));
-  if(hairItem) layers.push(renderItem(hairItem, o.hair.color));        // hair front
-  if(o.hat) layers.push(renderItem(findItem('hats', o.hat.id), o.hat.color));
-  if(o.acc.glasses) layers.push(renderItem(findItem('accessories', o.acc.glasses.id), o.acc.glasses.color));
-  if(o.acc.earrings) layers.push(renderItem(findItem('accessories', o.acc.earrings.id), o.acc.earrings.color));
-  return `<svg class="${cls||''}" viewBox="0 0 200 420" xmlns="http://www.w3.org/2000/svg">${layers.join('')}</svg>`;
+  MK_SLOTS.forEach(s => put('makeup', o.makeup[s]));
+  put('shoes', o.shoes);
+  put('bottoms', o.bottom);
+  put('tops', o.top);
+  put('dresses', o.dress);
+  put('accessories', o.acc.necklace);
+  put('accessories', o.acc.outer);                                     // jacket over top/dress
+  put('accessories', o.acc.bag);
+  if(hairItem) layers.push(renderItem(hairItem, o.hair.color, o.hair.pattern, defs));     // hair front
+  put('hats', o.hat);
+  put('accessories', o.acc.glasses);
+  put('accessories', o.acc.earrings);
+  const defsStr = defs.size ? `<defs>${[...defs.values()].join('')}</defs>` : '';
+  return `<svg class="${cls||''}" viewBox="0 0 200 420" xmlns="http://www.w3.org/2000/svg">${defsStr}${layers.join('')}</svg>`;
 }
 
 /* sanitize an outfit that arrived over the network */
@@ -206,7 +252,8 @@ function cleanOutfit(raw){
   if(color(raw.skin) && SKINS.concat(COLORS).includes(raw.skin)) o.skin = raw.skin;
   const wear = (cat, w) => {
     if(!w || typeof w !== 'object' || !findItem(cat, w.id)) return null;
-    return { id: w.id, color: color(w.color) || findItem(cat, w.id).defaultColor };
+    return { id: w.id, color: color(w.color) || findItem(cat, w.id).defaultColor,
+             pattern: PATTERNS[w.pattern] ? w.pattern : null };
   };
   o.hair = wear('hair', raw.hair) || o.hair;
   o.top = wear('tops', raw.top);
