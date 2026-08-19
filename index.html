@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Style Time</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen active" id="scrHome">
+  <div class="homeWrap">
+    <div class="logo">STYLE<span>TIME</span></div>
+    <div class="credit">✂️ invented by <b>WALKER</b> ✂️</div>
+    <div class="homeCard">
+      <label class="nameLabel" for="nameInput">Your stylist name</label>
+      <input id="nameInput" maxlength="14" placeholder="type your name..." autocomplete="off">
+      <button class="mainBtn pink" id="btnSolo">💅 PRACTICE SHOW <small>you vs 3 computer stylists</small></button>
+      <button class="mainBtn purple" id="btnHost">🎉 HOST A FRIEND SHOW <small>get a room code to share</small></button>
+      <div class="joinRow">
+        <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off">
+        <button class="mainBtn gold slim" id="btnJoin">JOIN</button>
+      </div>
+    </div>
+    <div class="homeFoot">
+      <div>Dress for the theme · Walk the runway · Get the stars ⭐</div>
+      <a href="https://shaw-arcade.github.io">🕹 Takashi's Arcade</a>
+    </div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div class="screen" id="scrLobby">
+  <div class="lobbyWrap">
+    <div class="lobbyTitle">BACKSTAGE LOUNGE</div>
+    <div class="codeCard">
+      <div class="codeLabel">ROOM CODE</div>
+      <div class="codeBig" id="lobbyCode"></div>
+      <div class="linkRow">
+        <input id="lobbyLink" readonly>
+        <button class="mainBtn gold slim" id="btnCopyLink">COPY</button>
+      </div>
+      <div class="codeHint">Friends open the link (or type the code) and pop into your show!</div>
+    </div>
+    <div class="lobbyPlayers" id="lobbyPlayers"></div>
+    <button class="mainBtn pink" id="btnStartRound">🎬 START THE SHOW</button>
+    <div class="lobbyWait" id="lobbyWait">Waiting for the host to start... 🍿</div>
+    <button class="btnLeave">← leave</button>
+  </div>
+</div>
+
+<!-- DRESS -->
+<div class="screen" id="scrDress">
+  <div class="dressTop">
+    <div class="themeBanner" id="themeBanner"></div>
+    <div class="timeWrap"><div class="timeBar"><div id="timeFill"></div></div><div id="timeText"></div></div>
+  </div>
+  <div class="dressMain">
+    <div class="previewPane">
+      <div id="avatarPreview"></div>
+      <button class="mainBtn pink slim" id="btnDone">I’M DONE ✨</button>
+    </div>
+    <div class="wardrobePane">
+      <div class="dressTabs" id="dressTabs"></div>
+      <div class="itemGrid" id="itemGrid"></div>
+      <div class="swatchPane" id="swatches"></div>
+    </div>
+  </div>
+  <div class="themeReveal" id="themeReveal"></div>
+  <div class="dressLocked" id="dressLocked"><div>👠 Time! Walking to the runway...</div></div>
+</div>
+
+<!-- RUNWAY -->
+<div class="screen" id="scrRunway">
+  <div class="stageTop">
+    <div class="walkerName" id="walkerName"></div>
+    <div class="walkCount" id="walkCount"></div>
+  </div>
+  <div class="stageWrap">
+    <div class="curtain left"></div>
+    <div class="curtain right"></div>
+    <div class="stageBack"><span class="stageLogo">STYLE TIME</span></div>
+    <div class="catwalk"></div>
+    <div class="walkStage" id="walkStage"></div>
+  </div>
+  <div class="voteRow" id="voteRow"></div>
+</div>
+
+<!-- PODIUM -->
+<div class="screen" id="scrPodium">
+  <div class="podiumWrap">
+    <div class="podiumTitle" id="podiumTitle"></div>
+    <div class="podium" id="podium"></div>
+    <div class="podiumList" id="podiumList"></div>
+    <button class="mainBtn pink" id="btnNextRound">🎀 NEXT ROUND</button>
+    <div class="lobbyWait" id="guestWait">Waiting for the host to start the next round... 🍿</div>
+    <button class="btnLeave">← leave the show</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="avatar.js"></script>
+<script src="wardrobe.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
